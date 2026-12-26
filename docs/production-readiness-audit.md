@@ -16,7 +16,7 @@ Status update: local implementation and checks in this workspace. This is not a 
 | PostgreSQL support | PARTIALLY VERIFIED; live test BLOCKED | SQLAlchemy URL normalization and `psycopg` dependency are present. Local URL-guard tests reject SQLite and non-`_test` databases and accept a PostgreSQL `_test` URL. The guarded integration test remains skipped. A local `.env` contains a PostgreSQL URL whose database name does not end in `_test`; it was not used. `psql` is absent, Docker daemon unavailable, and no dedicated test URL is configured. |
 | Provider readiness | NOT IMPLEMENTED for live provider services | Optional HTTPS JSON feeds exist but no endpoint/key is configured. No nearby business API, geocoder, route provider or LLM provider is active. Employer entries are actual account submissions but unverified. Missing commute stays unknown. |
 | Dependency audit | BLOCKED | Online `npm audit --audit-level=low` failed resolving `registry.npmjs.org`; `pip-audit` installation failed resolving `pypi.org`. No current online vulnerability count is available. Prior offline npm output is explicitly not treated as a clean audit. GitHub CI is configured to run online scans but has not run. |
-| Deployment/runtime | BLOCKED | No dedicated PostgreSQL test database, live Redis URL, hosting accounts, same-site HTTPS staging domains, current online audit results or live acceptance evidence. Code is committed and pushed to `deployment-prep`; no application deployment exists. |
+| Deployment/runtime | BLOCKED | Read-only dashboard inspection found a paused Supabase project, an existing Upstash free-tier Redis database with zero usage, no Render services, and Vercel still on onboarding. The app environment has no Redis URL, and no live application URLs or staging domains exist. Code is committed and pushed to `deployment-prep`; no application deployment exists. |
 
 ## Work completed
 
@@ -76,13 +76,21 @@ The backend emitted three dependency/framework deprecation warnings during tests
 - Sensitive file check: the local `backend/.env` exists and is ignored; its non-test database URL was not used. `frontend/.env.local` is absent. `.env.example` files are allowed by the ignore rules and contain placeholders only. Pattern scan of non-ignored project files found only the env example placeholder and synthetic test values; no key/private-key patterns were found. No secret values were printed.
 - `.env` remains local and must stay excluded. Use private hosting secrets for JWT, database and feed credentials.
 
+## Hosting dashboard observation (2026-12-23)
+
+- Supabase: the signed-in account has one free-plan organization with one project; the project is paused. No migration, database connection or application persistence check was run from this dashboard.
+- Upstash: an existing Redis database named `student_flex_agentic_ai` is visible on the free tier (AWS Mumbai); dashboard counters showed 0 commands, 0 B bandwidth and 0 B storage. Its token was masked and not copied. The repository's configured runtime still has no `RATE_LIMIT_REDIS_URL`, so service reachability and shared limiter behavior are not verified.
+- Render: dashboard reports no services created.
+- Vercel: dashboard is at “Onboard Your Agent”; no StudentFlex project or deployment URL was observed.
+- These account/resource observations do not establish a live deployment. No resources were created, modified, or billed during this inspection.
+
 ## Remaining blockers before a public pilot
 
-1. Provide a dedicated Supabase test database URL ending in `_test`; the existing local `.env` database was deliberately not used. Run migrations and the PostgreSQL integration test, then verify data after an actual backend process restart.
+1. Resume/provision an appropriate Supabase project and provide a dedicated test database URL ending in `_test`; the existing local `.env` database was deliberately not used. Run migrations and the PostgreSQL integration test, then verify data after an actual backend process restart.
 2. Restore internet access or run CI with network access; finish online `pip-audit` and `npm audit`, then resolve any findings.
-3. Provide a test Redis URL, run real connectivity/expiry checks, and verify the shared limiter with multiple live app instances.
+3. Configure the existing Upstash endpoint and token as `RATE_LIMIT_REDIS_URL` in the private test environment, run real connectivity/expiry checks, and verify the shared limiter with multiple live app instances. Do not place the token in Git or chat.
 4. Configure staging HTTPS frontend/API origins and run the browser procedure in `docs/browser-security-acceptance.md`.
-5. Configure production JWT, PostgreSQL, Redis, same-site HTTPS domains, `AUTH_COOKIE_MODE=true`, `AUTH_COOKIE_SECURE=true`, and exact `CORS_ORIGINS`.
+5. Create/configure the Render backend and Vercel frontend projects, then set production JWT, PostgreSQL, Redis, same-site HTTPS domains, `AUTH_COOKIE_MODE=true`, `AUTH_COOKIE_SECURE=true`, and exact `CORS_ORIGINS` in their secret/environment settings.
 6. Review the pushed `deployment-prep` branch and open a pull request to `main` only after the infrastructure, scan and browser blockers above are resolved. The existing remote `main` history remains intact.
 7. Add monitoring, backup/restore checks, and a production security review. Configure authorized discovery/routing providers if live nearby vacancies or provider-confirmed commute data are required.
 
