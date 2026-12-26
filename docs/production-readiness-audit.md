@@ -16,7 +16,7 @@ Status update: local implementation and checks in this workspace. This is not a 
 | PostgreSQL support | PARTIALLY VERIFIED; live test BLOCKED | SQLAlchemy URL normalization and `psycopg` dependency are present. Local URL-guard tests reject SQLite and non-`_test` databases and accept a PostgreSQL `_test` URL. The guarded integration test remains skipped. A local `.env` contains a PostgreSQL URL whose database name does not end in `_test`; it was not used. `psql` is absent, Docker daemon unavailable, and no dedicated test URL is configured. |
 | Provider readiness | NOT IMPLEMENTED for live provider services | Optional HTTPS JSON feeds exist but no endpoint/key is configured. No nearby business API, geocoder, route provider or LLM provider is active. Employer entries are actual account submissions but unverified. Missing commute stays unknown. |
 | Dependency audit | BLOCKED | Online `npm audit --audit-level=low` failed resolving `registry.npmjs.org`; `pip-audit` installation failed resolving `pypi.org`. No current online vulnerability count is available. Prior offline npm output is explicitly not treated as a clean audit. GitHub CI is configured to run online scans but has not run. |
-| Deployment/runtime | BLOCKED | No dedicated PostgreSQL test database, live Redis URL, hosting accounts, same-site HTTPS staging domains, current online audit results or live acceptance evidence. `origin` now points to the owner-provided repository; no code commit or deployment exists. |
+| Deployment/runtime | BLOCKED | No dedicated PostgreSQL test database, live Redis URL, hosting accounts, same-site HTTPS staging domains, current online audit results or live acceptance evidence. Code is committed and pushed to `deployment-prep`; no application deployment exists. |
 
 ## Work completed
 
@@ -72,7 +72,7 @@ The backend emitted three dependency/framework deprecation warnings during tests
 
 - Added root `.gitignore` entries for `.env` files, local databases, virtual environments, uploads and generated frontend artifacts. `.env.example` files are explicitly allowed.
 - Added a complete frontend `package-lock.json`, backend/frontend environment examples, GitHub CI checks, and Dependabot schedules.
-- Current branch: `deployment-prep`, based on fetched `origin/main` at `6fdf9e5` (`Initial commit`). That remote commit contains only a two-line README; the original two lines are preserved at the top of the expanded local README. The configured remote is the owner-provided GitHub repository. Local changes remain uncommitted. Git `user.name` and `user.email` are not configured; author identity was requested and is pending. Nothing was committed or pushed.
+- Current branch: `deployment-prep`, based on fetched `origin/main` at `6fdf9e5` (`Initial commit`). That remote commit contains only a two-line README; the original two lines are preserved at the top of the expanded local README. The owner-provided `origin` is configured. Owner-confirmed author identity was set locally. Implementation commit `5aac6c6` (`Add StudentFlex AI application`) was pushed to `origin/deployment-prep`; `origin/main` remains at `6fdf9e5`. No force-push or deployment occurred.
 - Sensitive file check: the local `backend/.env` exists and is ignored; its non-test database URL was not used. `frontend/.env.local` is absent. `.env.example` files are allowed by the ignore rules and contain placeholders only. Pattern scan of non-ignored project files found only the env example placeholder and synthetic test values; no key/private-key patterns were found. No secret values were printed.
 - `.env` remains local and must stay excluded. Use private hosting secrets for JWT, database and feed credentials.
 
@@ -83,12 +83,12 @@ The backend emitted three dependency/framework deprecation warnings during tests
 3. Provide a test Redis URL, run real connectivity/expiry checks, and verify the shared limiter with multiple live app instances.
 4. Configure staging HTTPS frontend/API origins and run the browser procedure in `docs/browser-security-acceptance.md`.
 5. Configure production JWT, PostgreSQL, Redis, same-site HTTPS domains, `AUTH_COOKIE_MODE=true`, `AUTH_COOKIE_SECURE=true`, and exact `CORS_ORIGINS`.
-6. Confirm Git author name/email before committing. `origin` is configured; no commit or push will occur before author confirmation and final review.
+6. Review the pushed `deployment-prep` branch and open a pull request to `main` only after the infrastructure, scan and browser blockers above are resolved. The existing remote `main` history remains intact.
 7. Add monitoring, backup/restore checks, and a production security review. Configure authorized discovery/routing providers if live nearby vacancies or provider-confirmed commute data are required.
 
 ## Deployment steps after blockers are cleared
 
-1. Confirm Git author name/email, review the pending local diff and staged secret scan, then commit on `deployment-prep`. Push only after explicit authorization and a final review; no force-push is needed because the branch is based on fetched `origin/main`.
+1. Review the pushed `deployment-prep` branch and its CI results. After blockers are resolved, open a pull request to `main`; do not force-push or merge without review.
 2. Provision managed PostgreSQL and a dedicated test database; run the documented PostgreSQL migration and restart-persistence procedure first.
 3. Configure the backend hosting service with the production variables above, deploy migrations before serving, and validate `/health`, `/docs` and `/openapi.json` over HTTPS.
 4. Deploy the frontend on a same-site HTTPS domain and set `NEXT_PUBLIC_API_URL` plus `NEXT_PUBLIC_AUTH_COOKIE_MODE=true`.
