@@ -6,23 +6,26 @@ Employers can submit vacancies; unconfigured job, geocoding and routing provider
 
 ## Project status
 
-This repository is the `deployment-prep` branch. Local automated results available in this workspace: backend **31 passed, 1 skipped** (PostgreSQL integration skipped); frontend checks are currently **blocked** because npm registry DNS failed and dependencies could not be installed. There is no verified live application URL. These results are not a pilot-readiness claim.
+This repository is the `deployment-prep` branch. Local SQLite migration, health endpoint and backend tests pass (**31 passed, 1 skipped**; the PostgreSQL integration test is skipped). Frontend dependencies are not installed in this workspace because npm registry DNS failed; frontend checks have not passed here. No cloud services or live application URL are configured.
 
 ## Local setup
 
-Requirements: Python 3.12, Node.js 20+, PowerShell.
+Requirements: Python 3.12, Node.js 20+, npm, PowerShell. Run commands from the repository root unless a `cd` is shown.
 
 ```powershell
 cd backend
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Edit the ignored `backend/.env` and set a private `JWT_SECRET` with at least 32 characters. Keep SQLite for local development. Then:
+Keep your existing ignored `backend/.env` private. For a local SQLite run, set the SQLite URL in the current PowerShell process; this takes precedence over `.env` without overwriting saved credentials. Run migrations and start the API in that same terminal:
 
 ```powershell
+cd backend
+$env:DATABASE_URL = "sqlite:///./studentflex_local.db"
+$env:CORS_ORIGINS = "http://127.0.0.1:3000"
 alembic upgrade head
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
@@ -31,7 +34,7 @@ In a second terminal:
 
 ```powershell
 cd frontend
-Copy-Item .env.example .env.local
+if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
 npm ci
 npm run dev
 ```
@@ -42,7 +45,13 @@ Frontend: `http://127.0.0.1:3000`; API: `http://127.0.0.1:8000`; docs: `/docs`. 
 
 Use the committed [backend/.env.example](backend/.env.example) and [frontend/.env.example](frontend/.env.example) as templates. They contain placeholders and local-only defaults. `.env`, `.env.local`, credentials, local databases, virtual environments and generated output are ignored. Never commit secrets. Set `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `RATE_LIMIT_REDIS_URL`, and production cookie settings privately for hosted environments. Frontend `NEXT_PUBLIC_API_URL` is a public API origin, never a secret.
 
-## Test commands and logins
+## Local feature status and test logins
+
+Implemented locally: student/employer account and profile flows, timetable and personal unavailable periods, deterministic matching, saved jobs/applications, employer vacancy/applicant management, the CWD Coordinator/Delegator/eight-worker workflow, and MCP stdio tools. Employer-created vacancies are submissions, not independently verified listings.
+
+Not configured: Supabase staging database, Upstash Redis, Render, Vercel, live job-feed provider, business/geocoding provider, routing provider, and external LLM provider. Without those cloud providers, live discovery and provider-confirmed commute estimates are unavailable. No reusable test login credentials are provided; create synthetic local accounts.
+
+## Test commands
 
 ```powershell
 cd backend
@@ -55,7 +64,7 @@ npm run build
 npm audit
 ```
 
-Latest backend run: **31 passed, 1 skipped**; skip is the live PostgreSQL integration test without its isolated staging URL. The failed frontend install was `npm ci` and reported `ENOTFOUND registry.npmjs.org`; therefore frontend typecheck/lint/build and current npm audit are not verified here. No reusable test login credentials are included. Register synthetic accounts locally; do not use real student information.
+Latest backend run: **31 passed, 1 skipped**; the skip is the PostgreSQL integration test. SQLite migration reached revision `0001_initial`; in-process `GET /health` returned HTTP 200 (`{"status":"ok"}`). Frontend `npm ci` failed with `ENOTFOUND registry.npmjs.org`; frontend typecheck, lint, build and npm audit are not verified in this workspace.
 
 ## Features and provider status
 
