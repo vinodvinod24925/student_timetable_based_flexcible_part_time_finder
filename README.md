@@ -1,13 +1,16 @@
-# student_timetable_based_flexcible_part_time_finder
-uning agentic ai work flow
-
 # StudentFlex AI
 
-StudentFlex is a student job matching application with a Coordinator–Delegator–Worker workflow, deterministic timetable matching, employer submitted vacancies, and an official Python MCP server. The application distinguishes employer submitted records from independently verified listings and reports missing routing data as unknown.
+StudentFlex AI matches students with flexible part-time vacancies using timetable and availability constraints.
+It combines deterministic job matching with a Coordinator–Delegator workflow and eight specialised workers.
+Employers can submit vacancies; unconfigured job, geocoding and routing providers remain clearly unavailable.
+
+## Project status
+
+This repository is the `deployment-prep` branch. Local automated results available in this workspace: backend **31 passed, 1 skipped** (PostgreSQL integration skipped); frontend checks are currently **blocked** because npm registry DNS failed and dependencies could not be installed. There is no verified live application URL. These results are not a pilot-readiness claim.
 
 ## Local setup
 
-Requirements: Python 3.12, Node.js 20 or newer, and PowerShell on Windows.
+Requirements: Python 3.12, Node.js 20+, PowerShell.
 
 ```powershell
 cd backend
@@ -17,99 +20,72 @@ python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-For local use, keep `DATABASE_URL=sqlite:///./studentflex.db`, `AUTH_COOKIE_MODE=true`, and use one host consistently in the browser and API URL. With the sample configuration open `http://127.0.0.1:3000` (not `localhost`) so cookie site rules are consistent. Set a private `JWT_SECRET`; do not commit `.env`.
-
-Apply migrations and start the API:
+Edit the ignored `backend/.env` and set a private `JWT_SECRET` with at least 32 characters. Keep SQLite for local development. Then:
 
 ```powershell
 alembic upgrade head
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-In another PowerShell terminal:
+In a second terminal:
 
 ```powershell
 cd frontend
-npm ci
 Copy-Item .env.example .env.local
+npm ci
 npm run dev
 ```
 
-Use the API at `http://127.0.0.1:8000` and frontend at `http://127.0.0.1:3000`. API docs are at `/docs`. On a fresh database the schema is migration-managed; do not turn on automatic schema creation in production.
+Frontend: `http://127.0.0.1:3000`; API: `http://127.0.0.1:8000`; docs: `/docs`. Keep the host consistent because browser cookies are host-sensitive.
 
-## Authentication and security configuration
+## Environment
 
-Browser auth uses `HttpOnly` access and refresh cookies with rotating, revocable refresh tokens. Cookie-authenticated writes require the readable CSRF cookie value in `X-CSRF-Token`; CORS allows credentials only for exact origins in `CORS_ORIGINS`. Production requires HTTPS (`APP_ENV=production` makes cookies Secure) and uses `SameSite=None` unless explicitly set. Use same-site custom domains for frontend and API in deployment, since browser third-party cookie controls may block unrelated hosting domains.
+Use the committed [backend/.env.example](backend/.env.example) and [frontend/.env.example](frontend/.env.example) as templates. They contain placeholders and local-only defaults. `.env`, `.env.local`, credentials, local databases, virtual environments and generated output are ignored. Never commit secrets. Set `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `RATE_LIMIT_REDIS_URL`, and production cookie settings privately for hosted environments. Frontend `NEXT_PUBLIC_API_URL` is a public API origin, never a secret.
 
-The API retains bearer-token support for non-browser clients. Do not enable the frontend legacy bearer mode for a public browser app. Registration, login, timetable uploads, student applications and employer writes use IP rate limits. Local development falls back to process memory. Production startup requires `RATE_LIMIT_REDIS_URL` and fails closed if Redis is unavailable; the shared Redis path has a fake-client unit test but has not been tested against a live Redis service.
-
-When a dedicated Redis test endpoint is available, verify it without displaying credentials:
-
-```powershell
-$env:RATE_LIMIT_REDIS_URL='rediss://<user>:<password>@<host>:<port>/<db>'
-cd backend
-.\.venv\Scripts\python.exe scripts/verify_redis.py
-```
-
-Recommended production variables:
-
-```text
-APP_ENV=production
-AUTH_COOKIE_MODE=true
-AUTH_COOKIE_SAMESITE=none
-AUTH_COOKIE_SECURE=true
-JWT_SECRET=<private random value, at least 32 characters>
-DATABASE_URL=postgresql+psycopg://<user>:<password>@<host>:5432/<database>
-CORS_ORIGINS=https://app.example.com
-RATE_LIMIT_REDIS_URL=rediss://<user>:<password>@<host>:<port>/<db>
-```
-
-Do not put secrets in `NEXT_PUBLIC_*` frontend variables. `NEXT_PUBLIC_API_URL` contains only the public API origin.
-
-## Tests
+## Test commands and logins
 
 ```powershell
 cd backend
 .\.venv\Scripts\python.exe -m pytest -q
 cd ..\frontend
+npm ci
 npm run typecheck
 npm run lint
 npm run build
+npm audit
 ```
 
-For SQLite migration smoke testing, use an isolated database file:
+Latest backend run: **31 passed, 1 skipped**; skip is the live PostgreSQL integration test without its isolated staging URL. The failed frontend install was `npm ci` and reported `ENOTFOUND registry.npmjs.org`; therefore frontend typecheck/lint/build and current npm audit are not verified here. No reusable test login credentials are included. Register synthetic accounts locally; do not use real student information.
 
-```powershell
-cd backend
-$env:DATABASE_URL='sqlite:///./studentflex_migration_test.db'
-alembic upgrade head
-alembic downgrade base
-alembic upgrade head
-Remove-Item Env:DATABASE_URL
-```
+## Features and provider status
 
-## PostgreSQL verification procedure
+- Student registration/login, profile, timetable, upload parsing, unavailable periods, saved jobs and application tracking: implemented; covered by local API tests where applicable.
+- Employer profile, vacancy CRUD/status and applicant review: implemented with ownership checks; local API tests cover access control.
+- CWD Coordinator, Delegator and eight workers: implemented. Workflow outputs distinguish unknown/unconfigured provider data.
+- MCP stdio server: implemented with the tools listed below.
+- JSON job feeds are optional and unconfigured in the sample environment. Employer submissions are labelled employer-submitted, not independently verified. No live business discovery, geocoder, routing or LLM provider is configured. Do not treat a nearby business as a vacancy or an unknown commute as provider-confirmed.
+- No live staging or public deployment URL has been verified.
 
-PostgreSQL support uses `psycopg` and the same `DATABASE_URL` consumed by SQLAlchemy and Alembic. SQLite tests are not PostgreSQL evidence. Point `DATABASE_URL` at a dedicated disposable test database, never production, then run:
+## API endpoints
 
-```powershell
-cd backend
-$env:DATABASE_URL='postgresql+psycopg://<user>:<password>@<host>:5432/studentflex_test'
-$env:STUDENTFLEX_POSTGRES_TEST_URL=$env:DATABASE_URL
-alembic upgrade head
-python -m pytest -q
-alembic current
-```
+Authentication: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `POST /api/auth/logout-all`.
 
-The API test suite creates and drops its test schema. Use a database whose name clearly identifies it as a test database. `test_postgres_integration.py` is guarded to accept only PostgreSQL URLs ending in `_test`; it verifies student/employer/vacancy/application records, foreign keys, and persistence after disposing and reopening SQLAlchemy's engine. To verify persistence across an actual backend process restart, run the API against the same test database, create synthetic records through the API, stop and restart Uvicorn without changing the database, and retrieve those records again. Record the PostgreSQL server/version, migration revision, test output and restart results. A SQLite run does not satisfy this procedure.
+Student: `GET /health`, `GET /api/profile`, `PUT /api/profile`, `GET /api/timetable`, `PUT /api/timetable`, `PUT /api/availability/unavailable`, `POST /api/timetable/upload`, `POST /api/match`, `POST /api/orchestrate`, `GET /api/jobs/recommendations`, `GET /api/jobs/saved`, `POST /api/jobs/{job_id}/save`, `GET /api/jobs/{job_id}`, `POST /api/jobs/{job_id}/report`, `POST /api/jobs/{job_id}/applications`, `GET /api/applications`, `GET /api/dashboard`.
 
-## Discovery and commute provenance
+Employer: `GET /api/employer/profile`, `PUT /api/employer/profile`, `GET /api/employer/jobs`, `POST /api/employer/jobs`, `PATCH /api/employer/jobs/{job_id}`, `PATCH /api/employer/jobs/{job_id}/status`, `GET /api/employer/jobs/{job_id}/applications`, `GET /api/employer/applications/{application_id}`, `PATCH /api/employer/applications/{application_id}/status`.
 
-- Employer portal vacancies are real submissions by the account holder, but are labelled `employer_submitted` and are not identity verified by this app.
-- Optional primary/secondary JSON feeds can be set with `JOB_FEED_PRIMARY_URL` / `JOB_FEED_SECONDARY_URL` and matching token variables. Only HTTPS URLs are used. No feed is configured in the sample environment; a connected feed is source confirmed, not employer verified.
-- No business directory, geocoder, map provider or routing provider is configured. Nearby businesses are not promoted as vacancies. Commute is caller-provided when present and otherwise unknown; no route is invented.
-- No LLM provider is configured. Current timetable and job analysis uses explicit fields, schemas and rule-based logic.
+## MCP tools
 
-## Deployment preparation
+The official Python MCP SDK server (`python -m app.mcp_server`) exposes `check_shift_compatibility`, `evaluate_job_trust`, `analyse_job_details`, `estimate_commute_status`, and `list_tool_capabilities` over stdio.
 
-`backend/render.yaml` and `frontend/vercel.json` are build descriptors, not evidence of a deployment. Before a pilot: configure managed PostgreSQL and verify the PostgreSQL procedure above; set production secrets; use same-site HTTPS frontend/API domains; configure the exact CORS origin; configure shared rate limiting and monitoring; run the complete synthetic acceptance journey against those deployed services; and review the vulnerability scan output. `origin` is configured to the repository supplied by the project owner, but no code has been committed or pushed and no hosting URL is available. Use [the browser security acceptance procedure](docs/browser-security-acceptance.md) after HTTPS staging domains are configured.
+## Security notes
+
+Browser access uses HttpOnly access/refresh cookies, refresh rotation, logout invalidation, and CSRF cookie/header matching on unsafe requests. Production requires Secure cookies, exact CORS origins and shared Redis rate limiting. Local SQLite is for development only. Never use a production database for integration tests.
+
+## AI usage log
+
+AI assistance was used to help author and review project code, tests, configuration and documentation. StudentFlex decision outputs described here use deterministic Python validation, schedule matching and compatibility rules; no external LLM provider is configured. No real student data or confirmed vacancies were generated by AI.
+
+## Architecture and deployment
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the workflow diagram, data model and trade-offs. Deployment descriptors are present at `backend/render.yaml` and `frontend/vercel.json`; they do not mean the services are deployed. The branch is pushed to the repository URL above. Do not present a staging URL until HTTPS/browser acceptance has passed.
