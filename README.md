@@ -20,7 +20,7 @@ python -m pip install -r requirements.txt
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Keep your existing ignored `backend/.env` private. For a local SQLite run, set the SQLite URL in the current PowerShell process; this takes precedence over `.env` without overwriting saved credentials. Run migrations and start the API in that same terminal:
+Keep your existing ignored `backend/.env` private. After the setup block, stay in the `backend` directory. For a local SQLite run, set the SQLite URL in the current PowerShell process; this takes precedence over `.env` without overwriting saved credentials. Run migrations and start the API in that same terminal:
 
 ```powershell
 cd backend
