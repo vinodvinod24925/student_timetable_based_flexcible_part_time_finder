@@ -1,0 +1,7 @@
+'use client'
+import Link from 'next/link'
+import {useEffect,useState} from 'react'
+import {useParams} from 'next/navigation'
+import {request} from '../../lib/api'
+import type {JobDetailData,JobShift} from '../../lib/types'
+export default function JobDetail(){const params=useParams<{id:string}>(),[job,setJob]=useState<JobDetailData | null>(null),[error,setError]=useState('');useEffect(()=>{request<JobDetailData>(`/api/jobs/${params.id}`).then(setJob).catch(e=>setError(e.message))},[params.id]);return <><nav className="nav"><Link href="/jobs">← Recommendations</Link><Link href="/saved">Saved jobs</Link></nav><main className="wrap" style={{maxWidth:760}}>{error&&<p className="error">{error}</p>}{!job&&!error&&<p>Loading job details…</p>}{job&&<article className="card"><p className="muted">{job.category} · {job.work_mode} · {job.status}</p><h1>{job.title}</h1><p>{job.employer}</p><p>{job.description}</p><p>{job.hourly_pay==null?'Pay not provided':`₹${job.hourly_pay} per ${job.payment_period||'hour'}`}</p><p className="muted">Commute: {job.commute_minutes==null?'Unknown and needs review':`${job.commute_minutes} minutes`}</p><h2>Shifts</h2>{job.shifts.length?job.shifts.map((s:JobShift)=><p key={`${s.day}-${s.start}`}>Day {s.day}: {s.start}–{s.end}</p>):<p className="muted">No shift details supplied</p>}<a className="btn" href={job.source_url} target="_blank" rel="noreferrer">Open source / apply ↗</a></article>}</main></>}

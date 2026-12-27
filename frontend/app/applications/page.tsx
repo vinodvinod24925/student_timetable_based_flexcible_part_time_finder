@@ -1,0 +1,6 @@
+'use client'
+import Link from 'next/link'
+import {useEffect,useState} from 'react'
+import {request} from '../lib/api'
+type Application={id:number;status:string;job:{id:number;title:string;category:string;source_url:string};created_at:string}
+export default function Applications(){const[items,setItems]=useState<Application[]>([]),[error,setError]=useState('');useEffect(()=>{request<Application[]>('/api/applications').then(setItems).catch((e:unknown)=>setError(e instanceof Error?e.message:'Unable to load applications'))},[]);return <><nav className="nav"><Link href="/dashboard"><b>StudentFlex AI</b></Link><Link href="/saved">Saved jobs →</Link></nav><main className="wrap"><h1>Application tracker</h1><p className="muted">Tracking records reflect actions recorded in StudentFlex; external applications must be submitted with the employer.</p>{error&&<p className="error">{error}</p>}{items.length===0&&!error&&<p className="muted">You have no application records yet.</p>}<div className="grid">{items.map(a=><article className="card" key={a.id}><h2>{a.job.title}</h2><p>{a.job.category}</p><p className="muted">Status: {a.status}</p>{a.job.source_url&&<a href={a.job.source_url} target="_blank" rel="noreferrer">Employer/source details ↗</a>}</article>)}</div></main></>}
