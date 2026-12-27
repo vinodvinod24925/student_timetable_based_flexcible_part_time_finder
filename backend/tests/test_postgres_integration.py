@@ -1,9 +1,11 @@
 """Opt-in PostgreSQL persistence and constraint smoke test.
 
-Requires STUDENTFLEX_POSTGRES_TEST_URL to point at a disposable database whose
-database name ends in ``_test``. The test does not migrate or drop the schema.
+Requires STUDENTFLEX_POSTGRES_TEST_URL to point at a disposable database named ``*_test``
+or a dedicated Supabase test project identified by STUDENTFLEX_POSTGRES_TEST_PROJECT_REF.
+The test does not migrate or drop the schema.
 """
 import os
+import re
 import uuid
 import pytest
 from sqlalchemy import create_engine, select
@@ -14,13 +16,28 @@ from sqlalchemy.engine import make_url
 from app import models
 
 POSTGRES_URL=os.getenv("STUDENTFLEX_POSTGRES_TEST_URL")
+POSTGRES_TEST_PROJECT_REF=os.getenv("STUDENTFLEX_POSTGRES_TEST_PROJECT_REF")
 
-def validate_postgres_test_url(raw):
+def validate_postgres_test_url(raw, expected_project_ref=None):
     url=make_url(raw)
     if not url.drivername.startswith("postgresql"):
         raise ValueError("Test URL must use PostgreSQL")
-    if not (url.database or "").lower().endswith("_test"):
-        raise ValueError("Test database name must end in _test")
+    if (url.database or "").lower().endswith("_test"):
+        return url
+
+    # Supabase uses the database name ``postgres`` even for isolated projects.
+    # In that case, require the expected project ref to appear in either the
+    # direct host (db.<ref>.supabase.co) or the pooler username (postgres.<ref>).
+    # This keeps the existing *_test guard while allowing an explicitly
+    # identified, dedicated Supabase test project.
+    project_ref=(expected_project_ref or "").strip().lower()
+    if not project_ref:
+        raise ValueError("Test database name must end in _test unless the dedicated Supabase project ref is configured")
+    if not re.fullmatch(r"[a-z0-9]{20}", project_ref):
+        raise ValueError("Supabase test project ref must be a 20-character project identifier")
+    identity=f"{url.host or ''} {url.username or ''}".lower()
+    if project_ref not in identity:
+        raise ValueError("PostgreSQL URL does not identify the configured Supabase test project")
     return url
 
 def test_postgres_test_url_guard_rejects_sqlite_and_non_test_database():
@@ -33,9 +50,22 @@ def test_postgres_test_url_guard_accepts_dedicated_database():
     url=validate_postgres_test_url("postgresql+psycopg://user:password@localhost:5432/studentflex_test")
     assert url.database=="studentflex_test"
 
-@pytest.mark.skipif(not POSTGRES_URL,reason="Set STUDENTFLEX_POSTGRES_TEST_URL to a migrated disposable PostgreSQL *_test database")
+def test_postgres_test_url_guard_accepts_only_expected_supabase_project():
+    project_ref="abcdefghijklmnopqrst"
+    url=validate_postgres_test_url(
+        f"postgresql+psycopg://postgres.{project_ref}:password@db.{project_ref}.supabase.co:5432/postgres",
+        expected_project_ref=project_ref,
+    )
+    assert url.database=="postgres"
+    with pytest.raises(ValueError,match="does not identify"):
+        validate_postgres_test_url(
+            "postgresql+psycopg://postgres.bcdefghijklmnopqrstu@db.bcdefghijklmnopqrstu.supabase.co:5432/postgres",
+            expected_project_ref=project_ref,
+        )
+
+@pytest.mark.skipif(not POSTGRES_URL,reason="Set STUDENTFLEX_POSTGRES_TEST_URL to an isolated PostgreSQL *_test database or identified Supabase test project")
 def test_postgres_student_employer_vacancy_application_persist_and_enforce_foreign_keys():
-    url=validate_postgres_test_url(POSTGRES_URL)
+    url=validate_postgres_test_url(POSTGRES_URL,POSTGRES_TEST_PROJECT_REF)
     engine=create_engine(url,pool_pre_ping=True)
     suffix=uuid.uuid4().hex
     student_email=f"student-{suffix}@example.com"
